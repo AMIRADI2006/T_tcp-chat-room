@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <title>پیام‌رسان TCP</title>
+  <style>
+    :root {
+      --petrol-900:#0a2830;
+      --petrol-800:#0d3640;
+      --petrol-700:#0f4c5c;
+      --petrol-600:#14606f;
+      --petrol-400:#3e9aa8;
+      --accent:#5fd1d8;
+      --text:#e6f4f5;
+      --muted:#9cc4c9;
+      --private:#f2c66d;
+    }
+    body { font-family: Tahoma, sans-serif; margin:0; min-height:100vh; padding:20px;
+           box-sizing:border-box; color:var(--text);
+           background:linear-gradient(160deg, var(--petrol-900) 0%, var(--petrol-700) 100%); }
+    .card { background:var(--petrol-800); max-width:420px; margin:40px auto; padding:24px;
+            border-radius:14px; border:1px solid rgba(95,209,216,.18);
+            box-shadow:0 10px 30px rgba(0,0,0,.35); }
+    .card.wide { max-width:860px; }
+    h2 { margin-top:0; color:var(--text); display:flex; align-items:center; gap:8px; }
+    h2 .me { margin-right:auto; font-size:13px; color:var(--muted); font-weight:normal; }
+    .badge { display:inline-block; padding:2px 9px; background:var(--petrol-600);
+             color:var(--accent); border-radius:6px; font-size:13px; }
+    label { display:block; margin-bottom:16px; color:var(--muted); font-weight:bold; }
+    input, select { width:100%; padding:10px; margin-top:6px; font-size:16px; box-sizing:border-box;
+            font-family:inherit; background:var(--petrol-900); color:var(--text);
+            border:1px solid var(--petrol-600); border-radius:8px;
+            transition:border-color .2s, box-shadow .2s; }
+    input:focus, select:focus { outline:none; border-color:var(--accent);
+                  box-shadow:0 0 0 3px rgba(95,209,216,.2); }
+    .row { display:flex; gap:10px; }
+    .row label { flex:1; }
+    button { font-family:inherit; font-size:15px; font-weight:bold; cursor:pointer;
+             padding:10px 18px; border-radius:8px; border:none;
+             background:var(--accent); color:var(--petrol-900); transition:filter .2s; }
+    button:hover { filter:brightness(1.1); }
+    button.ghost { background:transparent; color:var(--muted); border:1px solid var(--petrol-600); }
+    button:disabled { opacity:.5; cursor:default; }
+    .status { font-size:13px; color:var(--muted); margin-bottom:14px; }
+    .status.online { color:#6fe3b4; }
+    .status.offline { color:#ff8a80; }
+    .err { color:#ff8a80; font-size:13px; min-height:18px; margin:-6px 0 10px; }
+    .hidden { display:none !important; }
+
+    /* ---------- صفحه گفتگو ---------- */
+    .chat { display:flex; gap:16px; }
+    .users { flex:0 0 190px; background:var(--petrol-900); border:1px solid var(--petrol-600);
+             border-radius:10px; padding:10px; height:420px; overflow:auto; }
+    .users h4 { margin:0 0 8px; color:var(--muted); font-size:13px; }
+    .user { padding:7px 10px; border-radius:7px; cursor:pointer; font-size:14px;
+            display:flex; align-items:center; gap:8px; }
+    .user:hover { background:var(--petrol-700); }
+    .user.sel { background:var(--petrol-600); color:var(--accent); }
+    .user .dot { width:8px; height:8px; border-radius:50%; background:#6fe3b4; }
+    .user.all .dot { background:var(--accent); }
+    .main { flex:1; display:flex; flex-direction:column; min-width:0; }
+    .msgs { height:360px; overflow:auto; background:var(--petrol-900);
+            border:1px solid var(--petrol-600); border-radius:10px; padding:12px; }
+    .m { max-width:75%; margin:6px 0; padding:8px 12px; border-radius:10px;
+         background:var(--petrol-700); word-wrap:break-word; white-space:pre-wrap; }
+    .m .who { font-size:12px; color:var(--accent); margin-bottom:2px; }
+    .m .t { font-size:11px; color:var(--muted); margin-right:8px; }
+    .m.mine { margin-right:auto; background:var(--petrol-600); }
+    .m.private { border-right:3px solid var(--private); }
+    .m.private .who { color:var(--private); }
+    .sys { text-align:center; font-size:12px; color:var(--muted); margin:8px 0; }
+    .sys.bad { color:#ff8a80; }
+    .send { display:flex; gap:8px; margin-top:10px; align-items:center; }
+    .send input { margin:0; }
+    .to { font-size:13px; color:var(--muted); white-space:nowrap; }
+    .to b { color:var(--accent); }
+  </style>
+</head>
+<body>
+  <!-- ---------- صفحه ورود ---------- -->
+  <div class="card" id="login">
+    <h2><span class="badge">TCP</span> ورود به پیام‌رسان</h2>
+    <div id="lstatus" class="status">نام کاربری و آدرس Server را وارد کنید</div>
+    <label>نام کاربری:<input id="uname" autocomplete="off" maxlength="20" /></label>
+    <div class="row">
+      <label>آدرس Server:<input id="host" value="localhost" dir="ltr" autocomplete="off" /></label>
+      <label style="flex:0 0 100px">پورت:<input id="port" value="5000" dir="ltr" /></label>
+    </div>
+    <div class="err" id="lerr"></div>
+    <button id="go" style="width:100%">ورود</button>
+  </div>
+
+  <!-- ---------- صفحه گفتگو ---------- -->
+  <div class="card wide hidden" id="room">
+    <h2><span class="badge">TCP</span> پیام‌رسان <span class="me" id="me"></span>
+        <button class="ghost" id="exit">خروج</button></h2>
+    <div id="status" class="status online">✅ متصل به Server</div>
+    <div class="chat">
+      <div class="users">
+        <h4>کاربران آنلاین (<span id="count">0</span>)</h4>
+        <div id="ulist"></div>
+      </div>
+      <div class="main">
+        <div class="msgs" id="msgs"></div>
+        <div class="send">
+          <span class="to">به: <b id="toName">همه</b></span>
+          <input id="text" autocomplete="off" placeholder="پیام خود را بنویسید..." />
+          <button id="sendBtn">ارسال</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+  (function () {
+    const $ = (id) => document.getElementById(id);
+    let ws = null, me = null, target = '*', joined = false, retry = null, users = [];
+
+    // ---------- ارتباط با برنامه client.js (پل بین صفحه و سوکت TCP) ----------
+    function bridge() {
+      ws = new WebSocket(`ws://${location.host}`);
+      ws.onmessage = (e) => handle(JSON.parse(e.data));
+      ws.onclose = () => setStatus('❌ برنامه client.js بسته شده است', false);
+    }
+    const cmd = (o) => ws && ws.readyState === 1 && ws.send(JSON.stringify(o));
+
+    function connect() {
+      cmd({ cmd: 'connect', username: me, host: $('host').value, port: $('port').value });
+    }
+
+    $('go').onclick = () => {
+      const n = $('uname').value.trim();
+      if (!n) return ($('lerr').textContent = 'نام کاربری را وارد کنید');
+      me = n; $('lerr').textContent = ''; $('go').disabled = true;
+      $('lstatus').textContent = 'در حال اتصال...';
+      connect();
+    };
+    $('uname').onkeydown = (e) => { if (e.key === 'Enter') $('go').click(); };
+
+    // ---------- رسیدن رویداد از client.js ----------
+    function handle(ev) {
+      if (ev.ev === 'tcp') return onTcp(ev.msg);
+      if (ev.ev === 'neterror') {
+        if (!joined) { $('lerr').textContent = 'اتصال به Server ممکن نشد (' + ev.text + ')'; $('go').disabled = false; }
+      }
+      if (ev.ev === 'closed') {
+        if (!joined) { $('go').disabled = false; $('lstatus').textContent = 'نام کاربری و آدرس Server را وارد کنید'; return; }
+        if (ev.byUser) return;
+        // Server ناگهان قطع شد → تلاش مجدد خودکار
+        setStatus('❌ ارتباط با Server قطع شد — تلاش دوباره...', false);
+        sys('ارتباط با Server قطع شد', true);
+        clearTimeout(retry); retry = setTimeout(connect, 3000);
+      }
+    }
+
+    function onTcp(m) {
+      switch (m.type) {
+        case 'join_ok':
+          if (!joined) { $('login').classList.add('hidden'); $('room').classList.remove('hidden');
+                         $('me').textContent = 'شما: ' + me; sys('به گفتگو خوش آمدید'); }
+          else sys('دوباره به Server وصل شدید');
+          joined = true; setStatus('✅ متصل به Server', true); $('text').focus(); break;
+        case 'join_err':
+          if (joined) { setStatus('❌ ' + m.content + ' — تلاش دوباره...', false);
+                        clearTimeout(retry); retry = setTimeout(connect, 3000); }
+          else { $('lerr').textContent = m.content; }
+          break;
+        case 'users': users = m.content; renderUsers(); break;
+        case 'join':  sys(`«${m.from}» وارد شد`); break;
+        case 'leave': sys(`«${m.from}» خارج شد (${m.content})`, m.content !== 'خروج عادی'); break;
+        case 'msg':   bubble(m.from, m.content, m.to !== '*', false, m.time); break;
+        case 'error': sys(m.content, true); break;
+      }
+    }
+
+    // ---------- نمایش ----------
+    function setStatus(t, ok) { $('status').textContent = t; $('status').className = 'status ' + (ok ? 'online' : 'offline'); }
+    function scroll() { const b = $('msgs'); b.scrollTop = b.scrollHeight; }
+    function sys(t, bad) { const d = document.createElement('div'); d.className = 'sys' + (bad ? ' bad' : ''); d.textContent = t; $('msgs').appendChild(d); scroll(); }
+    function bubble(from, text, priv, mine, time, to) {
+      const d = document.createElement('div');
+      d.className = 'm' + (mine ? ' mine' : '') + (priv ? ' private' : '');
+      const who = document.createElement('div'); who.className = 'who';
+      who.textContent = mine ? (priv ? `شما ← ${to} (خصوصی)` : 'شما') : (priv ? `${from} (خصوصی)` : from);
+      const t = document.createElement('span'); t.className = 't';
+      t.textContent = new Date(time || Date.now()).toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' });
+      who.appendChild(t);
+      const body = document.createElement('div');
+      body.textContent = text.length > 2000 ? text.slice(0, 2000) + ` … (${text.length.toLocaleString('fa-IR')} کاراکتر)` : text;
+      d.append(who, body); $('msgs').appendChild(d); scroll();
+    }
+    function renderUsers() {
+      if (target !== '*' && !users.includes(target)) selectTarget('*');
+      $('count').textContent = users.length;
+      const list = $('ulist'); list.innerHTML = '';
+      const add = (name, label, cls) => {
+        const d = document.createElement('div');
+        d.className = 'user ' + (cls || '') + (target === name ? ' sel' : '');
+        d.innerHTML = '<span class="dot"></span>'; d.append(label);
+        if (name !== me) d.onclick = () => selectTarget(name);
+        list.appendChild(d);
+      };
+      add('*', 'همه (عمومی)', 'all');
+      users.forEach((u) => add(u, u === me ? u + ' (شما)' : u));
+    }
+    function selectTarget(n) { target = n; $('toName').textContent = n === '*' ? 'همه' : n; renderUsers(); $('text').focus(); }
+
+    // ---------- ارسال پیام ----------
+    function sendMsg() {
+      const text = $('text').value;
+      if (!text.trim() || !joined) return;
+      cmd({ cmd: 'send', to: target, content: text });
+      bubble(me, text, target !== '*', true, Date.now(), target);
+      $('text').value = '';
+    }
+    $('sendBtn').onclick = sendMsg;
+    $('text').onkeydown = (e) => { if (e.key === 'Enter') sendMsg(); };
+
+    // ---------- خروج صحیح ----------
+    $('exit').onclick = () => {
+      clearTimeout(retry); cmd({ cmd: 'leave' });
+      joined = false; users = []; $('msgs').innerHTML = '';
+      $('room').classList.add('hidden'); $('login').classList.remove('hidden');
+      $('go').disabled = false; $('lstatus').textContent = 'از پیام‌رسان خارج شدید';
+    };
+
+    bridge();
+  })();
+  </script>
+</body>
+</html>

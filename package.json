@@ -1,0 +1,12 @@
+{
+  "name": "tcp-chat",
+  "version": "1.0.0",
+  "description": "پیام‌رسان چندکاربره با TCP Socket — تمرین سوم",
+  "scripts": {
+    "server": "node server.js",
+    "client": "node client.js"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  }
+}
